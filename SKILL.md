@@ -1,6 +1,6 @@
 ---
 name: luau-code-search
-description: "Use when you need to find where something is implemented in a Roblox/Luau project and don't know the exact names to grep (e.g. \"where do players get coins\", \"ระบบเกิดใหม่อยู่ไหน\"). Searches .luau/.lua code by meaning, in Thai or English."
+description: "Use when you need to find where something is implemented in a Roblox/Luau project and don't know the exact names, or a grep for guessed names finds nothing or too much (e.g. \"where do players get coins\", \"ระบบเกิดใหม่อยู่ไหน\"). Searches .luau/.lua code by meaning, in Thai or English."
 ---
 
 # Luau code search
