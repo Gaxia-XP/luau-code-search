@@ -28,7 +28,7 @@ Check each one, install only what is missing:
 | git | `git --version` | https://git-scm.com |
 | Rokit | `rokit --version` | https://github.com/rojo-rbx/rokit (installer on the releases page) |
 | Rojo 7.7+ | `rojo --version` | `rokit add rojo-rbx/rojo --global` (if it asks, `rokit trust rojo-rbx/rojo` first) |
-| Rojo Studio plugin | Plugins tab in Studio shows Rojo | `rojo plugin install`. Run it again after every Rojo update: the plugin and `rojo serve` must be the same version. If Studio still shows the old plugin, restart Studio. |
+| Rojo Studio plugin (agent-control build) | `node <lcs>/roblox-project-setup/scripts/rojo-agent-plugin.mjs install` printed `installed` | that command (needs git + rojo; first run downloads Rojo's source, ~1-2 min). It builds Rojo's own plugin for the installed Rojo version, plus agent control (section 6), and replaces `RojoManagedPlugin.rbxm` (backup kept). Run it again after every Rojo update: plugin and `rojo serve` must be the same version. Studio picks the new file up by itself. If Rojo from the Creator Store is also installed, the user should turn it off in Plugins > Manage Plugins. |
 | codegraph | `codegraph --version` | `npm install -g @colbymchenry/codegraph` |
 | luau-code-search | `node <lcs>/scripts/code-search.mjs check` | see `<lcs>/INSTALL.md`; it needs a `gx-` key from the user |
 
@@ -81,14 +81,27 @@ node <lcs>/scripts/code-search.mjs index <folder>
 ## 6. Sync with Studio
 
 1. Start the Rojo server in `<folder>` as a **background, long-running** process (it never exits on its own): `rojo serve`. Check it is up: `curl -s http://localhost:34872/api/rojo` returns data containing `serverVersion`.
-2. Tell the user:
-   - New game: open a place in Studio. A fresh one can be built from the files: `rojo build -o game.rbxl`, then open `game.rbxl`.
-   - Existing game: open the original game in Studio, the same one saved as `place.rbxl`.
-   - In Studio: **Plugins > Rojo > Connect** (address `localhost`, port `34872`).
-   - Rojo shows the changes it is about to make before it applies them. For an existing game converted in step 3 there should be almost no changes. **If it wants to delete or replace things the user cares about, press Cancel** and tell me what it listed.
-3. Verify the sync:
-   - If you can reach Studio through an MCP server (for example Roblox Studio MCP), create a small module in a synced folder, e.g. `src/shared/SyncCheck.luau` containing `return 1` (path depends on the project file), and read it back in Studio (with `execute_luau` in Edit: `return game.ReplicatedStorage.Shared.SyncCheck.Source`). It appears within a couple of seconds. Then delete the file and confirm the instance is gone.
-   - Otherwise ask the user whether the Rojo panel says Connected.
+2. Ask the user to open the place in Studio:
+   - New game: any new place, or one built from the files: `rojo build -o game.rbxl`, then open `game.rbxl`.
+   - Existing game: the original game, the same one saved as `place.rbxl`.
+3. Connect. **With the Studio MCP** (the agent-control plugin from step 2 is installed), connect yourself; nobody has to click:
+
+   ```lua
+   -- execute_luau, datamodel Edit, on the right studio_id (list_roblox_studios)
+   workspace:SetAttribute("__Rojo_AgentConnect", "localhost:34872|accept")
+   local t0, st = os.clock(), nil
+   repeat task.wait(0.5); st = workspace:GetAttribute("__Rojo_AgentStatus")
+   until (st and (st:sub(1, 10) == "connected:" or st:sub(1, 6) == "error:")) or os.clock() - t0 > 20
+   return tostring(st)  -- "connected:<project>" when it worked
+   ```
+
+   - `|accept` applies the first sync without the confirmation screen. Use it only for a new/empty place, or an existing game whose files came from `rojo syncback` of that same place in step 3. Otherwise send `localhost:34872` without it, so the user reviews the changes in Rojo's screen (**if it wants to delete or replace things they care about, they press Abort**).
+   - `"disconnect"` disconnects. If the attribute is still set after a few seconds, the plugin isn't the agent-control build: run step 2's install again.
+   - The status attribute says `error:<message>` when the server goes away (for example after `rojo serve` is restarted); send the connect command again.
+
+   **Without MCP:** ask the user to click **Plugins > Rojo > Connect** (`localhost`, port `34872`) and review the changes as above.
+4. Published places can connect by themselves: add the place id to the project file, `"servePlaceIds": [<placeId>]`. Then, while the place is open and nothing is connected, the plugin connects within 5 seconds whenever `rojo serve` for that project is running (Disconnect or Abort pauses this until the next connect). Unpublished places have PlaceId 0 and never auto-connect; use the command above.
+5. Verify the sync with the MCP: create a small module in a synced folder, e.g. `src/shared/SyncCheck.luau` containing `return 1` (path depends on the project file), and read it back with `execute_luau` in Edit: `return game.ReplicatedStorage.Shared.SyncCheck.Source`. It appears within a couple of seconds. Delete the file and confirm the instance is gone. Without MCP, ask the user whether the Rojo panel says Connected.
 
 ## 7. Report and the rules from now on
 
@@ -101,6 +114,6 @@ Tell the user, briefly: what was installed, the project folder, and that it is s
 ## Every work session
 
 1. In the project folder: `git status` (start clean or know what is pending).
-2. Start `rojo serve` in the background, and ask the user to Connect in Studio.
+2. Start `rojo serve` in the background, then connect with the `__Rojo_AgentConnect` command (section 6). Published places listed in `servePlaceIds` connect by themselves.
 3. `codegraph sync <folder>`. luau-code-search refreshes its own index on each search.
 4. Work: luau-code-search to find code, `codegraph impact` before editing, git commits.

@@ -33,7 +33,7 @@ node scripts/code-search.mjs search ./my-game "where is damage applied"
 - **[codegraph](https://www.npmjs.com/package/@colbymchenry/codegraph)**: ดูว่าใครเรียกใคร และแก้แล้วกระทบอะไร (RemoteEvent ข้ามฝั่ง client/server ยังต้อง grep ชื่อ Remote)
 - **luau-code-search**: หาว่าโค้ดอยู่ตรงไหนตามความหมาย
 
-ใน repo นี้มี skill **roblox-project-setup** มาด้วย ใช้ติดตั้งเครื่องมือทั้งหมด แปลงเกมเดิมจาก Studio เป็นโปรเจกต์ Rojo (`rojo syncback`) ตั้ง git และ codegraph แล้ว sync กับ Studio ให้พร้อมเริ่มงาน สั่ง agent ได้เลยว่า "setup โปรเจกต์ Roblox นี้ให้พร้อมทำงาน"
+ใน repo นี้มี skill **roblox-project-setup** มาด้วย ใช้ติดตั้งเครื่องมือทั้งหมด แปลงเกมเดิมจาก Studio เป็นโปรเจกต์ Rojo (`rojo syncback`) ตั้ง git และ codegraph แล้ว sync กับ Studio ให้พร้อมเริ่มงาน สั่ง agent ได้เลยว่า "setup โปรเจกต์ Roblox นี้ให้พร้อมทำงาน" ปลั๊กอิน Rojo ที่ติดตั้งให้เป็นรุ่นเพิ่ม agent control: agent ที่มี Studio MCP สั่ง connect/disconnect ได้เอง ไม่ต้องกดปุ่ม และ place ที่ publish แล้วต่อเองได้เมื่อใส่ `servePlaceIds`
 
 ตอนติดตั้ง agent จะเช็กและถามก่อนลงตัวที่ขาด เช็กโปรเจกต์ได้ด้วย `node scripts/code-search.mjs check <โฟลเดอร์โปรเจกต์>`
 
