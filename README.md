@@ -12,7 +12,7 @@
 
 agent จะ clone ไว้ที่ `~/.agents/skills/luau-code-search` แล้วลิงก์เข้าโฟลเดอร์ skills ของทุก agent ในเครื่อง ตั้งค่า key และทดสอบให้เอง
 
-ต้องมี Node.js 18 ขึ้นไป โปรเจกต์ต้องมีไฟล์ `.luau`/`.lua` อยู่บนดิสก์ เช่น โปรเจกต์ที่ใช้ Rojo
+ต้องมี Node.js 18 ขึ้นไป
 
 ## ใช้งาน
 
@@ -24,11 +24,16 @@ agent จะ clone ไว้ที่ `~/.agents/skills/luau-code-search` แล
 node scripts/code-search.mjs search ./my-game "where is damage applied"
 ```
 
-## แนะนำให้ใช้คู่กับ codegraph
+## ต้องมีครบ 4 อย่าง
 
-skill นี้หาว่าโค้ดอยู่ตรงไหน ส่วน [codegraph](https://www.npmjs.com/package/@colbymchenry/codegraph) บอกว่าใครเรียกใคร และถ้าแก้ฟังก์ชันนี้จะกระทบอะไรบ้าง ฟรีและรันในเครื่องทั้งหมด ตอนติดตั้ง agent จะถามก่อนว่าจะลงด้วยไหม หรือจะลงเองก็ได้: `npm install -g @colbymchenry/codegraph`
+ใช้ได้เฉพาะโปรเจกต์ที่มีครบทั้งหมดนี้ ถ้าขาดตัวไหน สคริปต์จะไม่ยอมค้น และจะบอกวิธีแก้ให้
 
-ข้อจำกัด: RemoteEvent ข้ามฝั่ง client/server ไม่ขึ้นในกราฟ ต้อง grep ชื่อ Remote
+- **Rojo 7.7+**: โค้ดต้องเป็นไฟล์ `.luau` ในเครื่อง ไม่ใช่อยู่แค่ใน Studio เกมเดิมแปลงได้ด้วย `rojo syncback` (ดู SKILL.md)
+- **git**: เก็บประวัติและย้อนกลับได้ทุกครั้งที่ agent แก้โค้ด
+- **[codegraph](https://www.npmjs.com/package/@colbymchenry/codegraph)**: ดูว่าใครเรียกใคร และแก้แล้วกระทบอะไร (RemoteEvent ข้ามฝั่ง client/server ยังต้อง grep ชื่อ Remote)
+- **luau-code-search**: หาว่าโค้ดอยู่ตรงไหนตามความหมาย
+
+ตอนติดตั้ง agent จะเช็กและถามก่อนลงตัวที่ขาด เช็กโปรเจกต์ได้ด้วย `node scripts/code-search.mjs check <โฟลเดอร์โปรเจกต์>`
 
 ## ข้อควรรู้
 

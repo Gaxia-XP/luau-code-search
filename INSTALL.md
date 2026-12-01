@@ -50,7 +50,12 @@ You are installing a skill that lets you search a Roblox/Luau project by meaning
    node <skill-dir>/scripts/code-search.mjs search <project-root> "where do players get money"
    ```
 
-6. **Recommend codegraph (companion, optional).** Run `codegraph --version`. If it is missing, tell the user: this skill finds where code is; codegraph shows who calls what and what breaks if something changes; it is free, MIT-licensed and runs locally. Ask whether to install it, and only if they agree run `npm install -g @colbymchenry/codegraph` and check `codegraph --version`. Nothing else is needed; each project is indexed on first use.
+6. **Install the rest of the required stack.** This skill only works in projects that use Rojo + git + codegraph (see "Required" in `SKILL.md`). Check `rojo --version` (7.7 or newer), `git --version` and `codegraph --version`. Tell the user which are missing and why they are needed, ask, then install:
+   - Rojo: `rokit add rojo-rbx/rojo --global` (install Rokit first from https://github.com/rojo-rbx/rokit if needed), then `rojo plugin install`.
+   - git: https://git-scm.com
+   - codegraph: `npm install -g @colbymchenry/codegraph`
+
+   If the user has a Luau project open, run `node <skill-dir>/scripts/code-search.mjs check <project-root>` and fix what it lists (an existing game made only in Studio is converted as described in `SKILL.md`).
 
 7. **Tell the user** it's installed, which agents you linked it into, and that from now on you will use it when they ask where something is in their Luau code. The skill loads by itself; agents that read their skills list at startup need a restart.
 

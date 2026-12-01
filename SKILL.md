@@ -7,6 +7,38 @@ description: "Use when you need to find where something is implemented in a Robl
 
 Finds the functions in a Roblox / Luau project that match a question by meaning, even when the code uses different words than the question ("give money" finds `AwardCurrency`). Questions can be in Thai or English. The script is `scripts/code-search.mjs` in this skill's folder.
 
+## Required: Rojo + git + codegraph
+
+Every project this skill touches must have all four pieces. `search` and `index` refuse to run until they are there, and print each missing one with the command that fixes it.
+
+| Piece | Why | Check |
+|---|---|---|
+| Rojo 7.7+ project | The scripts must be `.luau` files on disk; code that only lives in Studio can't be searched | a `*.project.json` at or above the root, `rojo --version` |
+| git | History and a safe undo for every edit you make | `git rev-parse --show-toplevel` |
+| codegraph | Who calls what, and what breaks if you change something | `codegraph --version`, `.codegraph/` in the project |
+| luau-code-search | Find where a feature lives by meaning | this skill |
+
+When something is missing, tell the user what and why in a few lines and ask before installing tools or creating files in their project. Then set it up:
+
+- **Rojo:** `rokit add rojo-rbx/rojo --global` (or download from https://github.com/rojo-rbx/rojo/releases), and `rojo plugin install` for the Studio plugin. If `rojo --version` prints an Aftman error, an old Aftman shim is earlier in PATH: put `~/.rokit/bin` first or add rojo to `~/.aftman/aftman.toml`.
+- **New game:** `rojo init` in an empty folder (it also runs `git init`).
+- **Existing game:** see "Converting an existing place" below.
+- **git:** `git init`, `git add -A`, `git commit -m "initial"`. Commit before and after each change you make.
+- **codegraph:** `npm install -g @colbymchenry/codegraph`, then `codegraph init -i <git-root>`.
+
+`node <skill-dir>/scripts/code-search.mjs check <project-root>` verifies all of it at once.
+
+### Converting an existing place
+
+`rojo init`'s default project doesn't match a real place, so syncback fails with it. Use the template instead:
+
+1. In a new folder: copy `<skill-dir>/templates/existing-place.project.json` to `default.project.json`. It maps ReplicatedFirst, ReplicatedStorage, ServerScriptService, ServerStorage, StarterGui, StarterPlayerScripts and StarterCharacterScripts to `src/<Service>`. Create those folders (empty).
+2. Ask the user to save the place from Studio (File > Save to File As) as `place.rbxl` in that folder.
+3. Preview: `rojo syncback . --input place.rbxl --dry-run --list`. If it reports a service as "present only in a project file", remove that entry from the project and run it again.
+4. Write the files: `rojo syncback . --input place.rbxl -y`. Then `git init`, add `place.rbxl` to `.gitignore`, and commit.
+5. Scripts inside Workspace (in parts or models) are not covered by the template. If the game has them, add `"Workspace": {"$path": "src/Workspace"}` and preview again.
+6. From now on the user edits code in files and runs `rojo serve` with the Studio plugin connected, so Studio and the files stay in sync.
+
 ## When to use
 
 - You know what the code does but not what it is called: "where is damage applied", "ระบบเก็บของลงกระเป๋า", "what saves player data".
@@ -15,8 +47,7 @@ Finds the functions in a Roblox / Luau project that match a question by meaning,
 Use something else when:
 
 - You already know a name (function, RemoteEvent, module): `grep`/`rg` is exact and instant.
-- You need who calls what or what breaks if you change something: see "After you find it" below.
-- The project has no `.luau`/`.lua` files on disk. A place that only lives in a `.rbxl` file has nothing to index; it needs Rojo (or a similar sync tool) first.
+- You need who calls what or what breaks if you change something: use codegraph (see "After you find it").
 
 ## How to use
 
@@ -43,17 +74,15 @@ Output, one hit per block:
 - The ranking matters more than the absolute score. When the top scores are close together and none is clearly ahead, the code probably isn't there. Rephrase once in the project's own vocabulary (for example "Coins" instead of "money"), then fall back to grep.
 - Ask about behaviour, not about words: "where does the round end and pick a winner" works better than "round".
 
-## After you find it: who calls what (use codegraph)
+## After you find it: who calls what (codegraph)
 
-This search finds where a feature lives; it doesn't know which functions call each other. For that, use **codegraph** (recommended companion): it builds a call graph of the project locally, and nothing is sent anywhere.
+This search finds where a feature lives; it doesn't know which functions call each other. codegraph does:
 
-- **Not installed** (`codegraph --version` fails): recommend it to the user once, in one line, e.g. "To see who calls what before editing, I recommend installing codegraph: `npm install -g @colbymchenry/codegraph` (free, local only). Install it?" Install only if they agree. If they decline, don't ask again; use grep and follow the `require` lines instead.
-- **First use in a project:** `codegraph init -i <project-root>` (builds `.codegraph/` in the project; seconds for a normal game).
 - **Before each use:** `codegraph sync <project-root>`, because files changed since the last run are not in the graph until you do.
-- **Commands:** `codegraph callers <name>` (who calls it), `codegraph callees <name>` (what it calls), `codegraph impact <name>` (everything affected if you change it; run this before editing). For Luau it follows module functions, `require` (including `WaitForChild` chains) and `Class.new` / `obj:Method()` calls.
+- **Commands:** `codegraph callers <name>` (who calls it), `codegraph callees <name>` (what it calls), `codegraph impact <name>` (everything affected if you change it; run it before every edit). For Luau it follows module functions, `require` (including `WaitForChild` chains) and `Class.new` / `obj:Method()` calls.
 - **RemoteEvents, RemoteFunctions and BindableEvents are invisible to any call graph:** `:FireServer()` on the client and `.OnServerEvent:Connect(handler)` on the server are not linked, so client to server flows look like dead ends. Grep the remote's name (for example `BuyItem`) to find both sides.
 
-Typical order: search here for the entry point, then `impact`/`callers` before you edit, then grep remote names to cross between client and server.
+Order: search here for the entry point, `impact`/`callers` before you edit, grep remote names to cross between client and server, commit with git.
 
 ## Errors
 

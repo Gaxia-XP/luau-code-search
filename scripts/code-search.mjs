@@ -3,7 +3,7 @@
 //   node code-search.mjs search <root> "<question>" [-k 8] [--json]   refreshes the index first, then searches
 //   node code-search.mjs index  <root>                                 refresh only (the first run embeds everything)
 //   node code-search.mjs config <api-key>                              saves the key to ~/.luau-code-search/config.json
-//   node code-search.mjs check                                         tests the key and the embedding server
+//   node code-search.mjs check [root]                                  tests the key and the server (+ the stack for root)
 //   node code-search.mjs version                                       this copy's version and the latest one
 //   node code-search.mjs update                                        git pull in the skill folder (only when asked)
 //
@@ -14,11 +14,15 @@
 //
 // Embeddings come from an OpenAI-compatible endpoint (default: Gaxia's gateway, Qwen3-Embedding-4B). Chunks of code
 // are sent there to be embedded; the gateway logs request counts, not text. Key: $LUAU_CODE_SEARCH_KEY, or the config
-// file. URL: $LUAU_CODE_SEARCH_URL, the config file, or the default below. Needs Node 18+ and nothing else.
+// file. URL: $LUAU_CODE_SEARCH_URL, the config file, or the default below. Needs Node 18+.
+//
+// Required stack: search and index refuse to run unless <root> is a Rojo project (a *.project.json at or above it, and
+// rojo 7.7+ installed) inside a git repository, with codegraph installed and the project indexed (.codegraph/). Every
+// missing piece is listed with the command that fixes it.
 //
 // Updates: at most once a day a command looks up the latest VERSION on GitHub (2 s cap, failures ignored) and, if it is
 // newer, prints one "update available" line to stderr. Nothing is ever installed without someone running `update`.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, execSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -39,7 +43,7 @@ const BATCH = 16
 const SAVE_EVERY_MS = 20_000 // a long first index survives being stopped: the next run carries on
 
 const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const VERSION = '1.1.2' // bump on every release; the update check reads this line from GitHub
+const VERSION = '1.2.0' // bump on every release; the update check reads this line from GitHub
 const LATEST_URL = 'https://raw.githubusercontent.com/Gaxia-XP/luau-code-search/main/scripts/code-search.mjs'
 const UPDATE_STATE = path.join(HOME, 'update.json')
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -91,8 +95,62 @@ function update() {
   console.log(`luau-code-search ${VERSION} -> ${now}`)
 }
 
+const run = (cmd, cwd) => { // stdout, or null if the program is missing or fails. cmd is a fixed string, never user input:
+  try { // it goes through the shell because npm and rokit install .cmd/.exe shims on Windows
+    return execSync(cmd, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20_000 }).trim()
+  } catch { return null }
+}
+
+const findUp = (dir, test, stop) => { // dir, then its parents, up to stop (inclusive) or the drive root
+  for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+    if (test(d)) return d
+    if (path.dirname(d) === d || (stop && path.relative(d, stop) === '')) return null
+  }
+}
+
+// Throws one message listing everything that is missing, with fixes, so the agent can set it all up in one pass.
+function requireStack(root) {
+  const abs = path.resolve(root)
+  if (!fs.existsSync(abs)) throw new Error(`no such folder: ${abs}`)
+  const missing = []
+  const rojo = run('rojo --version', abs)
+  const rv = /(\d+)\.(\d+)/.exec(rojo ?? '')
+  if (!rv || /aftman error/i.test(rojo)) {
+    missing.push('rojo is not installed (or a shim in PATH can\'t run it). Install Rojo 7.7+: `rokit add rojo-rbx/rojo --global` ' +
+      '(Rokit: https://github.com/rojo-rbx/rokit), or download it from https://github.com/rojo-rbx/rojo/releases. Also install ' +
+      'the Rojo plugin in Studio: `rojo plugin install`.')
+  } else if (Number(rv[1]) < 7 || (Number(rv[1]) === 7 && Number(rv[2]) < 7)) {
+    missing.push(`rojo is ${rv[0]}; 7.7 or newer is required (it adds \`rojo syncback\`). Update it, e.g. \`rokit update rojo\`.`)
+  }
+  const project = findUp(abs, (d) => { try { return fs.readdirSync(d).some((f) => /\.project\.jsonc?$/.test(f)) } catch { return false } })
+  if (!project) {
+    missing.push(`not a Rojo project: no *.project.json in ${abs} or above. New game: \`rojo init\` in the project folder. ` +
+      'Existing game (scripts only in Studio): follow "Converting an existing place" in ' + path.join(SKILL_DIR, 'SKILL.md') + '.')
+  }
+  let top = null
+  try {
+    top = path.resolve(execFileSync('git', ['-C', abs, 'rev-parse', '--show-toplevel'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim())
+  } catch {}
+  if (!top) {
+    missing.push(`not a git repository: ${abs}. Run in the project folder: \`git init\`, \`git add -A\`, \`git commit -m "initial"\`` +
+      (run('git --version') ? '.' : ' (git itself is missing: install it from https://git-scm.com).'))
+  }
+  // The index must be inside the project: ~/.codegraph is codegraph's own settings folder, not an index.
+  const cgDir = top ?? project ?? abs
+  if (!run('codegraph --version')) {
+    missing.push(`codegraph is not installed: \`npm install -g @colbymchenry/codegraph\`, then \`codegraph init -i ${cgDir}\`.`)
+  } else if (!findUp(abs, (d) => fs.existsSync(path.join(d, '.codegraph', 'codegraph.db')), cgDir)) {
+    missing.push(`this project has no codegraph index yet: \`codegraph init -i ${cgDir}\`.`)
+  }
+  if (missing.length) {
+    throw new Error('luau-code-search requires Rojo + git + codegraph for every project. Missing:\n' +
+      missing.map((m) => `  - ${m}`).join('\n') + '\nAsk the user before installing anything or creating files in their project.')
+  }
+}
+
 function usage() {
-  console.error('usage: code-search.mjs search <root> "<question>" [-k N] [--json] | index <root> | config <api-key> | check | version | update')
+  console.error('usage: code-search.mjs search <root> "<question>" [-k N] [--json] | index <root> | config <api-key> | check [root] | version | update')
   process.exit(2)
 }
 
@@ -277,6 +335,7 @@ try {
     fs.writeFileSync(CONFIG, JSON.stringify({ ...cfg, key: arg }, null, 2) + '\n', { mode: 0o600 })
     console.log(`key saved to ${CONFIG}`)
   } else if (cmd === 'check') {
+    if (arg) { requireStack(arg); console.log(`ok: ${path.resolve(arg)} has rojo + git + codegraph`) }
     const { url } = settings()
     const [v] = await embed(['local function AwardCoins(player, amount)'])
     console.log(`ok: ${url} answered with a ${v.length}-dim vector`)
@@ -287,6 +346,7 @@ try {
   } else if (cmd === 'update') {
     update()
   } else if (cmd === 'index' && arg) {
+    requireStack(arg)
     await index(arg)
   } else if (cmd === 'search' && arg) {
     let k = 8, json = false
@@ -297,6 +357,7 @@ try {
       else words.push(rest[i])
     }
     if (!words.length) usage()
+    requireStack(arg)
     await search(arg, words.join(' '), k, json)
   } else {
     usage()
