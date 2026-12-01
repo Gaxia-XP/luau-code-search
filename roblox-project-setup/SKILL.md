@@ -28,7 +28,7 @@ Check each one, install only what is missing:
 | git | `git --version` | https://git-scm.com |
 | Rokit | `rokit --version` | https://github.com/rojo-rbx/rokit (installer on the releases page) |
 | Rojo 7.7+ | `rojo --version` | `rokit add rojo-rbx/rojo --global` (if it asks, `rokit trust rojo-rbx/rojo` first) |
-| Rojo Studio plugin | Plugins tab in Studio shows Rojo | `rojo plugin install`, then restart Studio |
+| Rojo Studio plugin | Plugins tab in Studio shows Rojo | `rojo plugin install`. Run it again after every Rojo update: the plugin and `rojo serve` must be the same version. If Studio still shows the old plugin, restart Studio. |
 | codegraph | `codegraph --version` | `npm install -g @colbymchenry/codegraph` |
 | luau-code-search | `node <lcs>/scripts/code-search.mjs check` | see `<lcs>/INSTALL.md`; it needs a `gx-` key from the user |
 
@@ -87,7 +87,7 @@ node <lcs>/scripts/code-search.mjs index <folder>
    - In Studio: **Plugins > Rojo > Connect** (address `localhost`, port `34872`).
    - Rojo shows the changes it is about to make before it applies them. For an existing game converted in step 3 there should be almost no changes. **If it wants to delete or replace things the user cares about, press Cancel** and tell me what it listed.
 3. Verify the sync:
-   - If you can reach Studio through an MCP server (for example Roblox Studio MCP with a script read/search tool), create `src/ServerScriptService/SyncCheck.server.luau` containing `-- rojo sync check`, confirm it appears in Studio under ServerScriptService, then delete the file and confirm it disappears.
+   - If you can reach Studio through an MCP server (for example Roblox Studio MCP), create a small module in a synced folder, e.g. `src/shared/SyncCheck.luau` containing `return 1` (path depends on the project file), and read it back in Studio (with `execute_luau` in Edit: `return game.ReplicatedStorage.Shared.SyncCheck.Source`). It appears within a couple of seconds. Then delete the file and confirm the instance is gone.
    - Otherwise ask the user whether the Rojo panel says Connected.
 
 ## 7. Report and the rules from now on
