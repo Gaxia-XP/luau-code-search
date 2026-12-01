@@ -15,7 +15,7 @@ Finds the functions in a Roblox / Luau project that match a question by meaning,
 Use something else when:
 
 - You already know a name (function, RemoteEvent, module): `grep`/`rg` is exact and instant.
-- You need who calls what or what breaks if you change something: read the `require` chain and grep the callers.
+- You need who calls what or what breaks if you change something: see "After you find it" below.
 - The project has no `.luau`/`.lua` files on disk. A place that only lives in a `.rbxl` file has nothing to index; it needs Rojo (or a similar sync tool) first.
 
 ## How to use
@@ -42,6 +42,16 @@ Output, one hit per block:
 - Hits are leads, not answers. Open the top 2-4 files at the given lines and confirm before you rely on them or edit anything.
 - The ranking matters more than the absolute score. When the top scores are close together and none is clearly ahead, the code probably isn't there. Rephrase once in the project's own vocabulary (for example "Coins" instead of "money"), then fall back to grep.
 - Ask about behaviour, not about words: "where does the round end and pick a winner" works better than "round".
+
+## After you find it: who calls what
+
+This search finds where a feature lives; it doesn't know which functions call each other. To follow the calls from a hit:
+
+- **If `codegraph` is installed** (`codegraph --version` works; it is optional and this skill never installs it), index the project once with `codegraph init -i <project-root>`, then use `codegraph callers <name>`, `codegraph callees <name>` and `codegraph impact <name>` (everything that breaks if you change it). For Luau it follows module functions, `require` (including `WaitForChild` chains) and `Class.new` / `obj:Method()` calls.
+- **Without it:** grep for the function name, and follow the `require` lines.
+- **Either way, RemoteEvents, RemoteFunctions and BindableEvents are invisible to the call graph:** `:FireServer()` on the client and `.OnServerEvent:Connect(handler)` on the server are not linked, so client to server flows look like dead ends. Grep the remote's name (for example `BuyItem`) to find both sides.
+
+Typical order: search here for the entry point, then callers/impact before you edit, then grep remote names to cross between client and server.
 
 ## Errors
 
