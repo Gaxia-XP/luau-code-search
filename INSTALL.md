@@ -4,21 +4,31 @@ You are installing a skill that lets you search a Roblox/Luau project by meaning
 
 1. **Check Node.js 18 or newer:** `node --version`. If it's missing or older, stop and ask the user to install Node.js LTS from https://nodejs.org.
 
-2. **Get the files.** Clone or download this repository into a temporary folder. You only need `SKILL.md` and `scripts/code-search.mjs`.
+2. **Clone it once, to the shared folder** (needs git; this clone is what `update` pulls later):
 
-3. **Copy the folder into your skills directory** as `luau-code-search/`, keeping `SKILL.md` at its top and `scripts/` beside it. Use the directory your agent actually loads skills from; the usual ones are:
+   ```bash
+   git clone https://github.com/Gaxia-XP/luau-code-search ~/.agents/skills/luau-code-search
+   ```
 
-   | Agent | Folder (personal, all projects) |
+   If it is already there, run `git -C ~/.agents/skills/luau-code-search pull --ff-only` instead. Without git, download the repo as a zip and unpack it there; the user will then have to replace the folder by hand for updates. `<skill-dir>` below means this folder.
+
+3. **Link it into every agent on this machine**, so all of them see it in every project. Check which of these agent homes exist and, for each one that does, link its user-level skills folder to `<skill-dir>`:
+
+   | Agent | Link to create |
    |---|---|
-   | Claude Code | `~/.claude/skills/luau-code-search/` |
-   | Codex CLI | `~/.codex/skills/luau-code-search/` |
-   | OpenCode | `~/.config/opencode/skills/luau-code-search/` |
-   | Gemini CLI | `~/.gemini/skills/luau-code-search/` |
-   | Cursor | `~/.cursor/skills/luau-code-search/` |
-   | Hermes Agent | `~/.hermes/skills/luau-code-search/` (Windows: `%LOCALAPPDATA%\hermes\skills\luau-code-search\`) |
-   | Other agents that read the shared folder | `~/.agents/skills/luau-code-search/` |
+   | Claude Code | `~/.claude/skills/luau-code-search` |
+   | Codex CLI | `~/.codex/skills/luau-code-search` |
+   | OpenCode | `~/.config/opencode/skills/luau-code-search` |
+   | Gemini CLI | `~/.gemini/skills/luau-code-search` |
+   | Cursor | `~/.cursor/skills/luau-code-search` |
+   | Hermes Agent | `~/.hermes/skills/luau-code-search` (Windows: `%LOCALAPPDATA%\hermes\skills\luau-code-search`) |
 
-   For one project only, put it in that project's skills folder instead (for Claude Code: `<project>/.claude/skills/`). If your agent has no skills feature, copy the body of `SKILL.md` (everything below the `---` block) into the project's `AGENTS.md` or `CLAUDE.md`, and write the script's full path in place of `<skill-dir>/scripts/code-search.mjs`.
+   Agents that read `~/.agents/skills/` directly need no link. Create the parent `skills` folder if it is missing.
+   - macOS / Linux: `ln -s ~/.agents/skills/luau-code-search ~/.claude/skills/luau-code-search`
+   - Windows (cmd, no admin needed): `mklink /J "%USERPROFILE%\.claude\skills\luau-code-search" "%USERPROFILE%\.agents\skills\luau-code-search"`
+   - If a link can't be made, copy the folder instead, and tell the user that copies don't update with `update`.
+
+   Don't put it inside a project folder unless the user asks for one project only. If your agent has no skills feature, copy the body of `SKILL.md` (everything below the `---` block) into the project's `AGENTS.md` or `CLAUDE.md`, and write the script's full path in place of `<skill-dir>/scripts/code-search.mjs`.
 
 4. **Save the API key.** Ask the user for their key: a string starting with `gx-` that they got from the server's owner. Never guess one or reuse a key from somewhere else. Then run:
 
@@ -40,4 +50,8 @@ You are installing a skill that lets you search a Roblox/Luau project by meaning
    node <skill-dir>/scripts/code-search.mjs search <project-root> "where do players get money"
    ```
 
-6. **Tell the user** it's installed, and that from now on you will use it when they ask where something is in their Luau code. The skill loads by itself. Restart the agent if your skills list was read at startup.
+6. **Tell the user** it's installed, which agents you linked it into, and that from now on you will use it when they ask where something is in their Luau code. The skill loads by itself; agents that read their skills list at startup need a restart.
+
+## Updating
+
+At most once a day the script checks GitHub for a newer version and, if there is one, prints `update available: ...`. It never updates itself. When you see that line, ask the user, and if they agree run `node <skill-dir>/scripts/code-search.mjs update` (a `git pull` in `<skill-dir>`; every linked agent gets the new version). `version` shows the installed and latest version.

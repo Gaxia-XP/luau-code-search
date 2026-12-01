@@ -50,6 +50,8 @@ Output, one hit per block:
 | `no API key` / `API key rejected` | Ask the user for their key (from the person who runs the server). Never invent or reuse someone else's. Then run `node <skill-dir>/scripts/code-search.mjs config <key>`. |
 | `cannot reach ...` | The embedding server is off. Tell the user, and use grep for now. |
 | `rate limited, waiting 60s` | Normal during a big first index (60 requests a minute per key). It carries on by itself. |
+| `update available: ...` | A newer version is out. Finish the user's task first, then mention it and ask; if they agree, run `node <skill-dir>/scripts/code-search.mjs update`. Never update without asking. |
+| `... too old for the server` | Searching won't work until it is updated. Ask the user, then run the `update` command above. |
 
 ## Privacy
 

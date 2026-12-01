@@ -4,6 +4,8 @@
 //   node code-search.mjs index  <root>                                 refresh only (the first run embeds everything)
 //   node code-search.mjs config <api-key>                              saves the key to ~/.luau-code-search/config.json
 //   node code-search.mjs check                                         tests the key and the embedding server
+//   node code-search.mjs version                                       this copy's version and the latest one
+//   node code-search.mjs update                                        git pull in the skill folder (only when asked)
 //
 // Files: *.luau / *.lua under <root>, minus vendored and generated folders (SKIP_DIRS) and files over 200 KB. Each file
 // is cut at top-level function boundaries into chunks of roughly 20-80 lines; every chunk is embedded with its path,
@@ -13,10 +15,15 @@
 // Embeddings come from an OpenAI-compatible endpoint (default: Gaxia's gateway, Qwen3-Embedding-4B). Chunks of code
 // are sent there to be embedded; the gateway logs request counts, not text. Key: $LUAU_CODE_SEARCH_KEY, or the config
 // file. URL: $LUAU_CODE_SEARCH_URL, the config file, or the default below. Needs Node 18+ and nothing else.
+//
+// Updates: at most once a day a command looks up the latest VERSION on GitHub (2 s cap, failures ignored) and, if it is
+// newer, prints one "update available" line to stderr. Nothing is ever installed without someone running `update`.
+import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const HOME = path.join(os.homedir(), '.luau-code-search')
 const CONFIG = path.join(HOME, 'config.json')
@@ -31,8 +38,61 @@ const MAX_CHARS = 6000 // well inside the model's 8192-token context
 const BATCH = 16
 const SAVE_EVERY_MS = 20_000 // a long first index survives being stopped: the next run carries on
 
+const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const VERSION = '1.1.0' // bump on every release; the update check reads this line from GitHub
+const LATEST_URL = 'https://raw.githubusercontent.com/Gaxia-XP/luau-code-search/main/scripts/code-search.mjs'
+const UPDATE_STATE = path.join(HOME, 'update.json')
+const DAY_MS = 24 * 60 * 60 * 1000
+
+const newer = (a, b) => { // is version a newer than b?
+  const x = a.split('.').map(Number), y = b.split('.').map(Number)
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0)
+  return false
+}
+
+async function fetchLatest() {
+  const r = await fetch(LATEST_URL, { signal: AbortSignal.timeout(2000), headers: { 'cache-control': 'no-cache' } })
+  const v = r.ok ? /^const VERSION = '(\d+\.\d+\.\d+)'/m.exec(await r.text())?.[1] : null
+  if (!v) throw new Error(`no version at ${LATEST_URL}`)
+  return v
+}
+
+// Started before the real work and awaited after it, so it never slows a command down. Any failure: stay quiet.
+async function updateNotice() {
+  try {
+    let st = {}
+    try { st = JSON.parse(fs.readFileSync(UPDATE_STATE, 'utf8')) } catch {}
+    if (!(Date.now() - (st.checkedAt || 0) < DAY_MS)) {
+      // A failed check is remembered too, so an offline machine tries once a day, not on every command.
+      st = { checkedAt: Date.now(), latest: await fetchLatest().catch(() => st.latest) }
+      fs.mkdirSync(HOME, { recursive: true })
+      fs.writeFileSync(UPDATE_STATE, JSON.stringify(st))
+    }
+    if (st.latest && newer(st.latest, VERSION)) {
+      return `update available: luau-code-search ${VERSION} -> ${st.latest}. Ask the user, then run: node ${path.join(SKILL_DIR, 'scripts', 'code-search.mjs')} update`
+    }
+  } catch {}
+  return null
+}
+
+function update() {
+  if (!fs.existsSync(path.join(SKILL_DIR, '.git'))) {
+    throw new Error(`${SKILL_DIR} is not a git clone, so it can't update itself. Replace the folder with a fresh copy of ` +
+      'https://github.com/Gaxia-XP/luau-code-search (or git clone it there) and keep your key: it lives in ' + CONFIG)
+  }
+  try {
+    execFileSync('git', ['-C', SKILL_DIR, 'pull', '--ff-only'], { stdio: 'inherit' })
+  } catch {
+    throw new Error(`git pull failed in ${SKILL_DIR}. If files there were edited by hand, ask the user before discarding them ` +
+      '(git stash, then run update again).')
+  }
+  try { fs.rmSync(UPDATE_STATE) } catch {}
+  const now = /^const VERSION = '([^']+)'/m.exec(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8'))?.[1]
+  console.log(`luau-code-search ${VERSION} -> ${now}`)
+}
+
 function usage() {
-  console.error('usage: code-search.mjs search <root> "<question>" [-k N] [--json] | index <root> | config <api-key> | check')
+  console.error('usage: code-search.mjs search <root> "<question>" [-k N] [--json] | index <root> | config <api-key> | check | version | update')
   process.exit(2)
 }
 
@@ -98,7 +158,7 @@ async function embed(texts) {
     try {
       r = await fetch(`${url}/embeddings`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'x-client': `luau-code-search/${VERSION}` },
         body: JSON.stringify({ model: 'qwen3-embedding-4b', input: texts }),
         signal: AbortSignal.timeout(120_000),
       })
@@ -111,6 +171,8 @@ async function embed(texts) {
       await sleep(wait * 1000)
       continue
     }
+    if (r.status === 426) throw new Error(`this luau-code-search (${VERSION}) is too old for the server. Ask the user, then run: ` +
+      `node ${path.join(SKILL_DIR, 'scripts', 'code-search.mjs')} update`)
     if (r.status === 401) throw new Error('API key rejected (mistyped or revoked). Ask the key\'s owner, then: node code-search.mjs config <api-key>')
     if (!r.ok) throw new Error(`embedding server ${r.status}: ${(await r.text()).slice(0, 200)}`)
     return (await r.json()).data.sort((a, b) => a.index - b.index).map((d) => {
@@ -206,6 +268,7 @@ async function search(root, query, k, json) {
 }
 
 const [cmd, arg, ...rest] = process.argv.slice(2)
+const notice = ['search', 'index', 'check'].includes(cmd) ? updateNotice() : Promise.resolve(null)
 try {
   if (cmd === 'config' && arg) {
     fs.mkdirSync(HOME, { recursive: true })
@@ -217,6 +280,12 @@ try {
     const { url } = settings()
     const [v] = await embed(['local function AwardCoins(player, amount)'])
     console.log(`ok: ${url} answered with a ${v.length}-dim vector`)
+  } else if (cmd === 'version') {
+    const latest = await fetchLatest().catch(() => null)
+    console.log(`luau-code-search ${VERSION} (${SKILL_DIR})` +
+      (latest ? (newer(latest, VERSION) ? `; ${latest} is available, run: update` : '; up to date') : '; could not reach GitHub'))
+  } else if (cmd === 'update') {
+    update()
   } else if (cmd === 'index' && arg) {
     await index(arg)
   } else if (cmd === 'search' && arg) {
@@ -234,5 +303,7 @@ try {
   }
 } catch (e) {
   console.error(e.message ?? e)
-  process.exit(1)
+  process.exitCode = 1
 }
+const line = await notice
+if (line) console.error(line)
