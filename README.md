@@ -24,6 +24,12 @@ agent จะ clone ไว้ที่ `~/.agents/skills/luau-code-search` แล
 node scripts/code-search.mjs search ./my-game "where is damage applied"
 ```
 
+## แนะนำให้ใช้คู่กับ codegraph
+
+skill นี้หาว่าโค้ดอยู่ตรงไหน ส่วน [codegraph](https://www.npmjs.com/package/@colbymchenry/codegraph) บอกว่าใครเรียกใคร และถ้าแก้ฟังก์ชันนี้จะกระทบอะไรบ้าง ฟรีและรันในเครื่องทั้งหมด ตอนติดตั้ง agent จะถามก่อนว่าจะลงด้วยไหม หรือจะลงเองก็ได้: `npm install -g @colbymchenry/codegraph`
+
+ข้อจำกัด: RemoteEvent ข้ามฝั่ง client/server ไม่ขึ้นในกราฟ ต้อง grep ชื่อ Remote
+
 ## ข้อควรรู้
 
 - ชิ้นโค้ดจะถูกส่งไปแปลงเป็น vector ที่เซิร์ฟเวอร์ `ai.gaxia-studio.com` เซิร์ฟเวอร์เก็บแค่จำนวนครั้งที่เรียก ไม่เก็บโค้ด ส่วน index เก็บไว้ในเครื่องคุณที่ `~/.luau-code-search/`

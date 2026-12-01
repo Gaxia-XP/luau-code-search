@@ -1,6 +1,6 @@
 # Install luau-code-search (instructions for an AI agent)
 
-You are installing a skill that lets you search a Roblox/Luau project by meaning. Do these steps in order and report the result of step 5 to the user.
+You are installing a skill that lets you search a Roblox/Luau project by meaning. Do these steps in order and report the results of steps 5 and 6 to the user.
 
 1. **Check Node.js 18 or newer:** `node --version`. If it's missing or older, stop and ask the user to install Node.js LTS from https://nodejs.org.
 
@@ -50,7 +50,9 @@ You are installing a skill that lets you search a Roblox/Luau project by meaning
    node <skill-dir>/scripts/code-search.mjs search <project-root> "where do players get money"
    ```
 
-6. **Tell the user** it's installed, which agents you linked it into, and that from now on you will use it when they ask where something is in their Luau code. The skill loads by itself; agents that read their skills list at startup need a restart.
+6. **Recommend codegraph (companion, optional).** Run `codegraph --version`. If it is missing, tell the user: this skill finds where code is; codegraph shows who calls what and what breaks if something changes; it is free, MIT-licensed and runs locally. Ask whether to install it, and only if they agree run `npm install -g @colbymchenry/codegraph` and check `codegraph --version`. Nothing else is needed; each project is indexed on first use.
+
+7. **Tell the user** it's installed, which agents you linked it into, and that from now on you will use it when they ask where something is in their Luau code. The skill loads by itself; agents that read their skills list at startup need a restart.
 
 ## Updating
 

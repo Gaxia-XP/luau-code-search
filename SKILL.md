@@ -43,15 +43,17 @@ Output, one hit per block:
 - The ranking matters more than the absolute score. When the top scores are close together and none is clearly ahead, the code probably isn't there. Rephrase once in the project's own vocabulary (for example "Coins" instead of "money"), then fall back to grep.
 - Ask about behaviour, not about words: "where does the round end and pick a winner" works better than "round".
 
-## After you find it: who calls what
+## After you find it: who calls what (use codegraph)
 
-This search finds where a feature lives; it doesn't know which functions call each other. To follow the calls from a hit:
+This search finds where a feature lives; it doesn't know which functions call each other. For that, use **codegraph** (recommended companion): it builds a call graph of the project locally, and nothing is sent anywhere.
 
-- **If `codegraph` is installed** (`codegraph --version` works; it is optional and this skill never installs it), index the project once with `codegraph init -i <project-root>`, then use `codegraph callers <name>`, `codegraph callees <name>` and `codegraph impact <name>` (everything that breaks if you change it). For Luau it follows module functions, `require` (including `WaitForChild` chains) and `Class.new` / `obj:Method()` calls.
-- **Without it:** grep for the function name, and follow the `require` lines.
-- **Either way, RemoteEvents, RemoteFunctions and BindableEvents are invisible to the call graph:** `:FireServer()` on the client and `.OnServerEvent:Connect(handler)` on the server are not linked, so client to server flows look like dead ends. Grep the remote's name (for example `BuyItem`) to find both sides.
+- **Not installed** (`codegraph --version` fails): recommend it to the user once, in one line, e.g. "To see who calls what before editing, I recommend installing codegraph: `npm install -g @colbymchenry/codegraph` (free, local only). Install it?" Install only if they agree. If they decline, don't ask again; use grep and follow the `require` lines instead.
+- **First use in a project:** `codegraph init -i <project-root>` (builds `.codegraph/` in the project; seconds for a normal game).
+- **Before each use:** `codegraph sync <project-root>`, because files changed since the last run are not in the graph until you do.
+- **Commands:** `codegraph callers <name>` (who calls it), `codegraph callees <name>` (what it calls), `codegraph impact <name>` (everything affected if you change it; run this before editing). For Luau it follows module functions, `require` (including `WaitForChild` chains) and `Class.new` / `obj:Method()` calls.
+- **RemoteEvents, RemoteFunctions and BindableEvents are invisible to any call graph:** `:FireServer()` on the client and `.OnServerEvent:Connect(handler)` on the server are not linked, so client to server flows look like dead ends. Grep the remote's name (for example `BuyItem`) to find both sides.
 
-Typical order: search here for the entry point, then callers/impact before you edit, then grep remote names to cross between client and server.
+Typical order: search here for the entry point, then `impact`/`callers` before you edit, then grep remote names to cross between client and server.
 
 ## Errors
 
