@@ -48,7 +48,7 @@ This creates `default.project.json`, `src/{server,client,shared}`, a `.gitignore
 `rojo init`'s default project does not match a real place, so syncback fails with it. Use the template:
 
 1. Create `<folder>`, copy `<lcs>/templates/existing-place.project.json` to `<folder>/default.project.json`, and create the folders it maps (empty): `src/ReplicatedFirst`, `src/ReplicatedStorage`, `src/ServerScriptService`, `src/ServerStorage`, `src/StarterGui`, `src/StarterPlayer/StarterPlayerScripts`, `src/StarterPlayer/StarterCharacterScripts`.
-2. Ask the user to open the game in Studio and save it with **File > Save to File As** as `<folder>/place.rbxl`. This file is also the backup if anything goes wrong.
+2. Ask the user to open the game in Studio and save a copy as `<folder>/place.rbxl`: **File > Download a Copy** for a published game (the usual case; there is no Save to File for cloud places), or **File > Save to File As** for a place that is already a local file. Give the exact folder path to save into. This file is also the backup if anything goes wrong.
 3. Preview: `rojo syncback . --input place.rbxl --dry-run --list` (in `<folder>`). If it says a child "is present only in a project file", remove that service from `default.project.json` and its folder, and preview again.
 4. Scripts inside Workspace (in parts or models): if the game has them, add `"Workspace": {"$path": "src/Workspace"}` to the tree, create the folder, and preview again.
 5. Write the files: `rojo syncback . --input place.rbxl -y`. Look at `src/` and tell the user how many scripts came out.
@@ -84,10 +84,16 @@ node <lcs>/scripts/code-search.mjs index <folder>
 2. Ask the user to open the place in Studio:
    - New game: any new place, or one built from the files: `rojo build -o game.rbxl`, then open `game.rbxl`.
    - Existing game: the original game, the same one saved as `place.rbxl`.
-3. Connect. **With the Studio MCP** (the agent-control plugin from step 2 is installed), connect yourself; nobody has to click:
+3. Connect. **If you have the Studio MCP, never ask the user to click Connect: do it yourself.** First check the agent-control plugin is the one running:
 
    ```lua
    -- execute_luau, datamodel Edit, on the right studio_id (list_roblox_studios)
+   return tostring(workspace:GetAttribute("__Rojo_AgentControl"))  -- a version like "2" means it's installed
+   ```
+
+   If it returns `nil`: run step 2's `rojo-agent-plugin.mjs install`, then ask the user to turn off any other Rojo (Creator Store copy) in **Plugins > Manage Plugins** and, if it is still `nil`, to close and reopen Studio. Check again before going on. Then connect:
+
+   ```lua
    workspace:SetAttribute("__Rojo_AgentConnect", "localhost:34872|accept")
    local t0, st = os.clock(), nil
    repeat task.wait(0.5); st = workspace:GetAttribute("__Rojo_AgentStatus")
@@ -96,11 +102,11 @@ node <lcs>/scripts/code-search.mjs index <folder>
    ```
 
    - `|accept` applies the first sync without the confirmation screen. Use it only for a new/empty place, or an existing game whose files came from `rojo syncback` of that same place in step 3. Otherwise send `localhost:34872` without it, so the user reviews the changes in Rojo's screen (**if it wants to delete or replace things they care about, they press Abort**).
-   - `"disconnect"` disconnects. If the attribute is still set after a few seconds, the plugin isn't the agent-control build: run step 2's install again.
-   - The status attribute says `error:<message>` when the server goes away (for example after `rojo serve` is restarted); send the connect command again.
+   - `"disconnect"` disconnects. The status says `error:<message>` when the server goes away (for example after `rojo serve` is restarted); send the connect command again.
+   - `error:` about the address or a timeout: check `rojo serve` is running and the port matches.
 
-   **Without MCP:** ask the user to click **Plugins > Rojo > Connect** (`localhost`, port `34872`) and review the changes as above.
-4. Published places can connect by themselves: add the place id to the project file, `"servePlaceIds": [<placeId>]`. Then, while the place is open and nothing is connected, the plugin connects within 5 seconds whenever `rojo serve` for that project is running (Disconnect or Abort pauses this until the next connect). Unpublished places have PlaceId 0 and never auto-connect; use the command above.
+   **Without the MCP:** ask the user to click **Plugins > Rojo > Connect** (`localhost`, port `34872`) once, and review the changes as above. For a published place that is the only click ever needed (see 4).
+4. Published places connect by themselves after the first time: while the place is open and nothing is connected, the plugin connects within 5 seconds whenever `rojo serve` is running for the project this place was last synced with, or for a project that lists it in `"servePlaceIds": [<placeId>]` (add that to skip even the first connect). Disconnect or Abort pauses this until the next connect. Unpublished places have PlaceId 0 and never auto-connect; use the command above.
 5. Verify the sync with the MCP: create a small module in a synced folder, e.g. `src/shared/SyncCheck.luau` containing `return 1` (path depends on the project file), and read it back with `execute_luau` in Edit: `return game.ReplicatedStorage.Shared.SyncCheck.Source`. It appears within a couple of seconds. Delete the file and confirm the instance is gone. Without MCP, ask the user whether the Rojo panel says Connected.
 
 ## 7. Report and the rules from now on

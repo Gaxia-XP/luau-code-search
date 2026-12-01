@@ -11,9 +11,11 @@
 //     workspace:SetAttribute("__Rojo_AgentConnect", "disconnect")
 //   The plugin clears the attribute as soon as it reads it, and reports in workspace:GetAttribute("__Rojo_AgentStatus"):
 //   "connecting", "connected:<project>", "error:<message>", or nil when not connected.
+// - workspace:GetAttribute("__Rojo_AgentControl") is set (to the patch version) while this build runs, so an agent can
+//   tell it apart from stock Rojo or the Creator Store copy.
 // - Auto-connect: every 5 s, if nothing is connected and the open place is published (PlaceId ~= 0), it connects to the
-//   server at the last used address when that project lists the place in "servePlaceIds", accepting without a prompt.
-//   Pressing Disconnect or Abort pauses this until the next connect.
+//   server at the last used address when that project lists the place in "servePlaceIds" OR this place was synced with
+//   the same project before, accepting without a prompt. Pressing Disconnect or Abort pauses this until the next connect.
 // Needs git and rojo on PATH. The patch is applied by exact text matches and stops with an error if Rojo's source changed.
 import { execFileSync, execSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -21,6 +23,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 const CACHE = path.join(os.homedir(), '.luau-code-search', 'rojo-plugin')
+const PATCH_VERSION = '2' // bump whenever EDITS change, so cached builds are redone
 
 function pluginsDir() {
   if (process.platform === 'win32') return path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'Roblox', 'Plugins')
@@ -47,7 +50,9 @@ const EDITS = [
     `\tself:stopSyncReminderPolling()\n\tself:stopAgentControl() -- agent-control patch\n\n\tself.autoConnectPlaytestServerListener()\n`],
   ['agent control functions',
     `function App:startSession()\n`,
-    `-- agent-control patch: commands from a Workspace attribute (set by an AI agent through the Studio MCP) and
+    `local AGENT_CONTROL_VERSION = "${PATCH_VERSION}"
+
+-- agent-control patch: commands from a Workspace attribute (set by an AI agent through the Studio MCP) and
 -- auto-connect to servers whose project lists this place in servePlaceIds.
 function App:setAgentStatus(status)
 \tif RunService:IsEdit() then
@@ -84,6 +89,7 @@ function App:handleAgentCommand()
 end
 
 function App:startAgentControl()
+\tworkspace:SetAttribute("__Rojo_AgentControl", AGENT_CONTROL_VERSION) -- lets an agent check this build is installed
 \tself.agentCommandConnection = workspace:GetAttributeChangedSignal("__Rojo_AgentConnect"):Connect(function()
 \t\tself:handleAgentCommand()
 \tend)
@@ -95,12 +101,10 @@ function App:startAgentControl()
 \t\t\tif game.PlaceId ~= 0 and not self.agentPaused and self.serveSession == nil and self:isSyncLockAvailable() then
 \t\t\t\tself:findActiveServer()
 \t\t\t\t\t:andThen(function(serverInfo)
-\t\t\t\t\t\tif
-\t\t\t\t\t\t\tself.serveSession == nil
-\t\t\t\t\t\t\tand not self.agentPaused
-\t\t\t\t\t\t\tand serverInfo.expectedPlaceIds
-\t\t\t\t\t\t\tand table.find(serverInfo.expectedPlaceIds, game.PlaceId)
-\t\t\t\t\t\tthen
+\t\t\t\t\t\tlocal listed = serverInfo.expectedPlaceIds and table.find(serverInfo.expectedPlaceIds, game.PlaceId)
+\t\t\t\t\t\t-- or this place was synced with the same project before (Rojo remembers it per PlaceId)
+\t\t\t\t\t\tlocal prior = self:getPriorSyncInfo().projectName == serverInfo.projectName
+\t\t\t\t\t\tif self.serveSession == nil and not self.agentPaused and (listed or prior) then
 \t\t\t\t\t\t\tLog.info("Auto-connecting to '{}'", serverInfo.projectName)
 \t\t\t\t\t\t\tself.agentAccept = true
 \t\t\t\t\t\t\tself:startSession()
@@ -121,6 +125,9 @@ function App:stopAgentControl()
 \t\ttask.cancel(self.agentAutoThread)
 \tend
 \tself:setAgentStatus(nil)
+\tif RunService:IsEdit() then
+\t\tworkspace:SetAttribute("__Rojo_AgentControl", nil)
+\tend
 end
 
 function App:startSession()
@@ -160,7 +167,8 @@ function patch(file) {
 function build(out) {
   const version = rojoVersion()
   const src = path.join(CACHE, `rojo-${version}`)
-  if (!fs.existsSync(path.join(src, '.patched'))) {
+  const mark = path.join(src, '.patched')
+  if (!fs.existsSync(mark) || fs.readFileSync(mark, 'utf8') !== `${version}/${PATCH_VERSION}`) {
     fs.rmSync(src, { recursive: true, force: true })
     fs.mkdirSync(CACHE, { recursive: true })
     console.error(`downloading Rojo ${version} source...`)
@@ -169,7 +177,7 @@ function build(out) {
     // --recurse-submodules on a tag clone can leave the plugin's Packages empty; fetch them explicitly.
     execFileSync('git', ['-C', src, 'submodule', 'update', '--init', '--recursive', '--depth', '1'], { stdio: ['ignore', 'inherit', 'inherit'] })
     patch(path.join(src, 'plugin', 'src', 'App', 'init.lua'))
-    fs.writeFileSync(path.join(src, '.patched'), version)
+    fs.writeFileSync(mark, `${version}/${PATCH_VERSION}`)
   }
   // Run from outside the source tree: Rojo's repo has a rokit.toml pinning another rojo, which the Rokit shim would
   // try to run instead ("The system cannot find the path specified").
