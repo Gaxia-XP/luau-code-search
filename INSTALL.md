@@ -12,23 +12,23 @@ You are installing a skill that lets you search a Roblox/Luau project by meaning
 
    If it is already there, run `git -C ~/.agents/skills/luau-code-search pull --ff-only` instead. Without git, download the repo as a zip and unpack it there; the user will then have to replace the folder by hand for updates. `<skill-dir>` below means this folder.
 
-3. **Link it into every agent on this machine**, so all of them see it in every project. Check which of these agent homes exist and, for each one that does, link its user-level skills folder to `<skill-dir>`:
+3. **Link both skills into every agent on this machine**, so all of them see them in every project. The repo holds two skills: `luau-code-search` (the repo root) and `roblox-project-setup` (the `roblox-project-setup/` folder inside it). Check which of these agent homes exist and, for each one that does, create both links in its user-level skills folder:
 
-   | Agent | Link to create |
+   | Agent | Skills folder |
    |---|---|
-   | Claude Code | `~/.claude/skills/luau-code-search` |
-   | Codex CLI | `~/.codex/skills/luau-code-search` |
-   | OpenCode | `~/.config/opencode/skills/luau-code-search` |
-   | Gemini CLI | `~/.gemini/skills/luau-code-search` |
-   | Cursor | `~/.cursor/skills/luau-code-search` |
-   | Hermes Agent | `~/.hermes/skills/luau-code-search` (Windows: `%LOCALAPPDATA%\hermes\skills\luau-code-search`) |
+   | Claude Code | `~/.claude/skills/` |
+   | Codex CLI | `~/.codex/skills/` |
+   | OpenCode | `~/.config/opencode/skills/` |
+   | Gemini CLI | `~/.gemini/skills/` |
+   | Cursor | `~/.cursor/skills/` |
+   | Hermes Agent | `~/.hermes/skills/` (Windows: `%LOCALAPPDATA%\hermes\skills\`) |
 
-   Agents that read `~/.agents/skills/` directly need no link. Create the parent `skills` folder if it is missing.
-   - macOS / Linux: `ln -s ~/.agents/skills/luau-code-search ~/.claude/skills/luau-code-search`
-   - Windows (cmd, no admin needed): `mklink /J "%USERPROFILE%\.claude\skills\luau-code-search" "%USERPROFILE%\.agents\skills\luau-code-search"`
-   - If a link can't be made, copy the folder instead, and tell the user that copies don't update with `update`.
+   Links: `<skills folder>/luau-code-search` -> `~/.agents/skills/luau-code-search`, and `<skills folder>/roblox-project-setup` -> `~/.agents/skills/luau-code-search/roblox-project-setup`. For agents that read `~/.agents/skills/` directly, add only the second link there (`~/.agents/skills/roblox-project-setup`). Create the parent `skills` folder if it is missing.
+   - macOS / Linux: `ln -s ~/.agents/skills/luau-code-search ~/.claude/skills/luau-code-search` and `ln -s ~/.agents/skills/luau-code-search/roblox-project-setup ~/.claude/skills/roblox-project-setup`
+   - Windows (cmd, no admin needed): `mklink /J "%USERPROFILE%\.claude\skills\luau-code-search" "%USERPROFILE%\.agents\skills\luau-code-search"` and `mklink /J "%USERPROFILE%\.claude\skills\roblox-project-setup" "%USERPROFILE%\.agents\skills\luau-code-search\roblox-project-setup"`
+   - If a link can't be made, copy the folders instead, and tell the user that copies don't update with `update`.
 
-   Don't put it inside a project folder unless the user asks for one project only. If your agent has no skills feature, copy the body of `SKILL.md` (everything below the `---` block) into the project's `AGENTS.md` or `CLAUDE.md`, and write the script's full path in place of `<skill-dir>/scripts/code-search.mjs`.
+   Don't put them inside a project folder unless the user asks for one project only. If your agent has no skills feature, copy the body of each `SKILL.md` (everything below the `---` block) into the project's `AGENTS.md` or `CLAUDE.md`, and write the script's full path in place of `<skill-dir>/scripts/code-search.mjs`.
 
 4. **Save the API key.** Ask the user for their key: a string starting with `gx-` that they got from the server's owner. Never guess one or reuse a key from somewhere else. Then run:
 
@@ -50,14 +50,9 @@ You are installing a skill that lets you search a Roblox/Luau project by meaning
    node <skill-dir>/scripts/code-search.mjs search <project-root> "where do players get money"
    ```
 
-6. **Install the rest of the required stack.** This skill only works in projects that use Rojo + git + codegraph (see "Required" in `SKILL.md`). Check `rojo --version` (7.7 or newer), `git --version` and `codegraph --version`. Tell the user which are missing and why they are needed, ask, then install:
-   - Rojo: `rokit add rojo-rbx/rojo --global` (install Rokit first from https://github.com/rojo-rbx/rokit if needed), then `rojo plugin install`.
-   - git: https://git-scm.com
-   - codegraph: `npm install -g @colbymchenry/codegraph`
+6. **Set up the rest with the `roblox-project-setup` skill.** This skill only works in projects that use Rojo + git + codegraph. Follow `~/.agents/skills/luau-code-search/roblox-project-setup/SKILL.md` step 2 now to install the missing tools (ask the user first). If the user has a game to work on, offer to run the rest of that skill too: it turns the game into a Rojo project and syncs it with Studio.
 
-   If the user has a Luau project open, run `node <skill-dir>/scripts/code-search.mjs check <project-root>` and fix what it lists (an existing game made only in Studio is converted as described in `SKILL.md`).
-
-7. **Tell the user** it's installed, which agents you linked it into, and that from now on you will use it when they ask where something is in their Luau code. The skill loads by itself; agents that read their skills list at startup need a restart.
+7. **Tell the user** both skills are installed, which agents you linked them into, which tools you installed, and that from now on you will use it when they ask where something is in their Luau code. The skill loads by itself; agents that read their skills list at startup need a restart.
 
 ## Updating
 

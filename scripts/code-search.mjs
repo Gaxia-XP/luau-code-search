@@ -43,7 +43,7 @@ const BATCH = 16
 const SAVE_EVERY_MS = 20_000 // a long first index survives being stopped: the next run carries on
 
 const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const VERSION = '1.2.0' // bump on every release; the update check reads this line from GitHub
+const VERSION = '1.3.0' // bump on every release; the update check reads this line from GitHub
 const LATEST_URL = 'https://raw.githubusercontent.com/Gaxia-XP/luau-code-search/main/scripts/code-search.mjs'
 const UPDATE_STATE = path.join(HOME, 'update.json')
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -125,7 +125,8 @@ function requireStack(root) {
   const project = findUp(abs, (d) => { try { return fs.readdirSync(d).some((f) => /\.project\.jsonc?$/.test(f)) } catch { return false } })
   if (!project) {
     missing.push(`not a Rojo project: no *.project.json in ${abs} or above. New game: \`rojo init\` in the project folder. ` +
-      'Existing game (scripts only in Studio): follow "Converting an existing place" in ' + path.join(SKILL_DIR, 'SKILL.md') + '.')
+      'Existing game (scripts only in Studio): follow the roblox-project-setup skill, ' +
+      path.join(SKILL_DIR, 'roblox-project-setup', 'SKILL.md') + '.')
   }
   let top = null
   try {
@@ -145,7 +146,8 @@ function requireStack(root) {
   }
   if (missing.length) {
     throw new Error('luau-code-search requires Rojo + git + codegraph for every project. Missing:\n' +
-      missing.map((m) => `  - ${m}`).join('\n') + '\nAsk the user before installing anything or creating files in their project.')
+      missing.map((m) => `  - ${m}`).join('\n') + '\nThe roblox-project-setup skill (' + path.join(SKILL_DIR, 'roblox-project-setup', 'SKILL.md') + ') does all of this. ' +
+      'Ask the user before installing anything or creating files in their project.')
   }
 }
 

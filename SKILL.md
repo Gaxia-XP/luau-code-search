@@ -18,26 +18,7 @@ Every project this skill touches must have all four pieces. `search` and `index`
 | codegraph | Who calls what, and what breaks if you change something | `codegraph --version`, `.codegraph/` in the project |
 | luau-code-search | Find where a feature lives by meaning | this skill |
 
-When something is missing, tell the user what and why in a few lines and ask before installing tools or creating files in their project. Then set it up:
-
-- **Rojo:** `rokit add rojo-rbx/rojo --global` (or download from https://github.com/rojo-rbx/rojo/releases), and `rojo plugin install` for the Studio plugin. If `rojo --version` prints an Aftman error, an old Aftman shim is earlier in PATH: put `~/.rokit/bin` first or add rojo to `~/.aftman/aftman.toml`.
-- **New game:** `rojo init` in an empty folder (it also runs `git init`).
-- **Existing game:** see "Converting an existing place" below.
-- **git:** `git init`, `git add -A`, `git commit -m "initial"`. Commit before and after each change you make.
-- **codegraph:** `npm install -g @colbymchenry/codegraph`, then `codegraph init -i <git-root>`.
-
-`node <skill-dir>/scripts/code-search.mjs check <project-root>` verifies all of it at once.
-
-### Converting an existing place
-
-`rojo init`'s default project doesn't match a real place, so syncback fails with it. Use the template instead:
-
-1. In a new folder: copy `<skill-dir>/templates/existing-place.project.json` to `default.project.json`. It maps ReplicatedFirst, ReplicatedStorage, ServerScriptService, ServerStorage, StarterGui, StarterPlayerScripts and StarterCharacterScripts to `src/<Service>`. Create those folders (empty).
-2. Ask the user to save the place from Studio (File > Save to File As) as `place.rbxl` in that folder.
-3. Preview: `rojo syncback . --input place.rbxl --dry-run --list`. If it reports a service as "present only in a project file", remove that entry from the project and run it again.
-4. Write the files: `rojo syncback . --input place.rbxl -y`. Then `git init`, add `place.rbxl` to `.gitignore`, and commit.
-5. Scripts inside Workspace (in parts or models) are not covered by the template. If the game has them, add `"Workspace": {"$path": "src/Workspace"}` and preview again.
-6. From now on the user edits code in files and runs `rojo serve` with the Studio plugin connected, so Studio and the files stay in sync.
+When something is missing, use the **roblox-project-setup** skill (`~/.agents/skills/luau-code-search/roblox-project-setup/SKILL.md`): it installs the tools, converts an existing game with `rojo syncback`, sets up git and codegraph, and syncs the project with Studio. `node <skill-dir>/scripts/code-search.mjs check <project-root>` verifies all of it at once.
 
 ## When to use
 
