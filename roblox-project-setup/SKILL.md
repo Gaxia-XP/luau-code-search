@@ -84,10 +84,9 @@ node <lcs>/scripts/code-search.mjs index <folder>
 2. Ask the user to open the place in Studio:
    - New game: any new place, or one built from the files: `rojo build -o game.rbxl`, then open `game.rbxl`.
    - Existing game: the original game, the same one saved as `place.rbxl`.
-3. Connect. **If you have the Studio MCP, never ask the user to click Connect: do it yourself.** First check the agent-control plugin is the one running:
+3. Connect. **If you have a Roblox Studio MCP, never ask the user to click Connect: do it yourself.** The snippets below run through the MCP's Luau tool, whatever it is called in your agent (`execute_luau` in Roblox's built-in Studio MCP, `run_code` in the older open-source `studio-rust-mcp-server`), in Edit mode. If several Studio windows are open, target the right one (`list_roblox_studios` where available). First check the agent-control plugin is the one running:
 
    ```lua
-   -- execute_luau, datamodel Edit, on the right studio_id (list_roblox_studios)
    return tostring(workspace:GetAttribute("__Rojo_AgentControl"))  -- a version like "2" means it's installed
    ```
 

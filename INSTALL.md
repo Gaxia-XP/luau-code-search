@@ -19,14 +19,17 @@ You are installing a skill that lets you search a Roblox/Luau project by meaning
    | Claude Code | `~/.claude/skills/` |
    | Codex CLI | `~/.codex/skills/` |
    | OpenCode | `~/.config/opencode/skills/` |
+   | Antigravity (App, IDE and CLI) | `~/.gemini/config/skills/` (Windows: `%USERPROFILE%\.gemini\config\skills\`). Not `~/.gemini/skills/`: the Antigravity App doesn't read that one. |
    | Gemini CLI | `~/.gemini/skills/` |
    | Cursor | `~/.cursor/skills/` |
    | Hermes Agent | `~/.hermes/skills/` (Windows: `%LOCALAPPDATA%\hermes\skills\`) |
 
-   Links: `<skills folder>/luau-code-search` -> `~/.agents/skills/luau-code-search`, and `<skills folder>/roblox-project-setup` -> `~/.agents/skills/luau-code-search/roblox-project-setup`. For agents that read `~/.agents/skills/` directly, add only the second link there (`~/.agents/skills/roblox-project-setup`). Create the parent `skills` folder if it is missing.
+   Links: `<skills folder>/luau-code-search` -> `~/.agents/skills/luau-code-search`, and `<skills folder>/roblox-project-setup` -> `~/.agents/skills/luau-code-search/roblox-project-setup`. Always add the second link to `~/.agents/skills/` too (`~/.agents/skills/roblox-project-setup`): agents scan skills folders only one level deep, so the copy nested inside `luau-code-search/` is invisible to them. Create the parent `skills` folder if it is missing.
    - macOS / Linux: `ln -s ~/.agents/skills/luau-code-search ~/.claude/skills/luau-code-search` and `ln -s ~/.agents/skills/luau-code-search/roblox-project-setup ~/.claude/skills/roblox-project-setup`
    - Windows (cmd, no admin needed): `mklink /J "%USERPROFILE%\.claude\skills\luau-code-search" "%USERPROFILE%\.agents\skills\luau-code-search"` and `mklink /J "%USERPROFILE%\.claude\skills\roblox-project-setup" "%USERPROFILE%\.agents\skills\luau-code-search\roblox-project-setup"`
    - If a link can't be made, copy the folders instead, and tell the user that copies don't update with `update`.
+
+   **Check it worked:** both `<skills folder>/luau-code-search/SKILL.md` and `<skills folder>/roblox-project-setup/SKILL.md` must open through the links. Then confirm with your own agent's skill list (for example Antigravity CLI `/skills`, Claude Code `/skills`), or tell the user to restart the agent and ask it which skills it has. If `roblox-project-setup` is missing, the Studio auto-connect setup will be skipped later.
 
    Don't put them inside a project folder unless the user asks for one project only. If your agent has no skills feature, copy the body of each `SKILL.md` (everything below the `---` block) into the project's `AGENTS.md` or `CLAUDE.md`, and write the script's full path in place of `<skill-dir>/scripts/code-search.mjs`.
 
