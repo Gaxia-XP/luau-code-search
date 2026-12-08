@@ -43,7 +43,7 @@ const BATCH = 16
 const SAVE_EVERY_MS = 20_000 // a long first index survives being stopped: the next run carries on
 
 const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const VERSION = '1.4.2' // bump on every release; the update check reads this line from GitHub
+const VERSION = '1.5.0' // bump on every release; the update check reads this line from GitHub
 const LATEST_URL = 'https://raw.githubusercontent.com/Gaxia-XP/luau-code-search/main/scripts/code-search.mjs'
 const UPDATE_STATE = path.join(HOME, 'update.json')
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -117,8 +117,7 @@ function requireStack(root) {
   const rv = /(\d+)\.(\d+)/.exec(rojo ?? '')
   if (!rv || /aftman error/i.test(rojo)) {
     missing.push('rojo is not installed (or a shim in PATH can\'t run it). Install Rojo 7.7+: `rokit add rojo-rbx/rojo --global` ' +
-      '(Rokit: https://github.com/rojo-rbx/rokit), or download it from https://github.com/rojo-rbx/rojo/releases. Also install ' +
-      'the Rojo plugin in Studio: `rojo plugin install`.')
+      '(Rokit: https://github.com/rojo-rbx/rokit), or download it from https://github.com/rojo-rbx/rojo/releases.')
   } else if (Number(rv[1]) < 7 || (Number(rv[1]) === 7 && Number(rv[2]) < 7)) {
     missing.push(`rojo is ${rv[0]}; 7.7 or newer is required (it adds \`rojo syncback\`). Update it, e.g. \`rokit update rojo\`.`)
   }
