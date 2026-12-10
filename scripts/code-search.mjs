@@ -43,7 +43,7 @@ const BATCH = 16
 const SAVE_EVERY_MS = 20_000 // a long first index survives being stopped: the next run carries on
 
 const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const VERSION = '1.5.0' // bump on every release; the update check reads this line from GitHub
+const VERSION = '1.5.1' // bump on every release; the update check reads this line from GitHub
 const LATEST_URL = 'https://raw.githubusercontent.com/Gaxia-XP/luau-code-search/main/scripts/code-search.mjs'
 const UPDATE_STATE = path.join(HOME, 'update.json')
 const DAY_MS = 24 * 60 * 60 * 1000
